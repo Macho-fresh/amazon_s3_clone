@@ -1,24 +1,82 @@
 from pathlib import Path
 import re
+import uuid
 
 class ObjectStorage():
     def __init__(self, target_dir:str):
         self.target_dir = Path(target_dir)
         Path(self.target_dir).mkdir(parents=True, exist_ok=True)
 
-        
     def validate_bucket_name(self, bucket_dir:str):
         pattern = "^[a-z0-9-]+$"
-        if bucket_dir:
+        if bucket_dir and isinstance(bucket_dir, str):
             is_match = re.fullmatch(pattern, bucket_dir)
-        if bucket_dir is None or '/' in bucket_dir or '..' in bucket_dir or is_match == None:
-            return 'bucket directory not accepted'
+        else:
+            is_match = None
+        if is_match is None:
+            raise ValueError('bucket directory not accepted')
         else:
             return bucket_dir
-
 
     def create_bucket(self, bucket_dir:str):
         bucket_path = self.validate_bucket_name(bucket_dir)
 
         bucket_path = self.target_dir / Path(bucket_path)
-        Path(bucket_path).mkdir(parents=True, exist_ok=True)
+        Path(bucket_path).mkdir(parents=True)
+        return 'bucket created'
+
+    def generate_object_id(self):
+        object_id = uuid.uuid4()
+        return str(object_id)
+
+    def upload_object(self, bucket_name:str, data:bytes):
+        bucket_path = self.validate_bucket_name(bucket_name)
+
+        path = self.target_dir / Path(bucket_path)
+        if path.is_dir():
+            file_id = self.generate_object_id()
+            file_path = path / Path(file_id)
+            file_path.write_bytes(data)
+            return file_id
+        else:
+            raise FileNotFoundError('path does not exist')
+
+    def validate_uuid(self, value:str):
+        try:
+            uuid.UUID(value)
+            return True
+        except (ValueError, AttributeError, TypeError):
+            return False
+
+    def get_object(self, bucket_name:str, object_id):
+        bucket_path = self.validate_bucket_name(bucket_name)
+        validated_object_id = self.validate_uuid(object_id)
+        path = self.target_dir / Path(bucket_path)
+        if validated_object_id:
+            object_path = path / Path(object_id)
+        else:
+            raise KeyError('object id is not a valid uuid')
+        if path.is_dir():
+            if object_path.exists():
+                data = object_path.read_bytes()
+                return data
+            raise FileNotFoundError('file not found')
+        raise NotADirectoryError('bucket dir does not exist')
+
+    def delete_object(self, bucket_name:str, object_id:str):
+        bucket_path = self.validate_bucket_name(bucket_name)
+        validated_object_id = self.validate_uuid(object_id)
+        path = self.target_dir / Path(bucket_path)
+        if validated_object_id:
+            object_path = path / Path(object_id)
+        else:
+            raise ValueError('object id is not a valid uuid')
+        if path.is_dir():
+            if object_path.exists():
+                object_path.unlink(missing_ok=True)
+                return 'file deleted'
+            raise FileNotFoundError('file not found')
+        raise NotADirectoryError('bucket dir does not exist')
+
+storage = ObjectStorage('bucket')
+print(storage.delete_object('profile-images', 'aa810579-de2f-4580-b028-7b913d012f64'))
