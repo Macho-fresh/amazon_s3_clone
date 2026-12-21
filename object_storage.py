@@ -48,7 +48,7 @@ class ObjectStorage():
         except (ValueError, AttributeError, TypeError):
             return False
 
-    def get_object(self, bucket_name:str, object_id):
+    def resolve_path(self, bucket_name:str, object_id:str):
         bucket_path = self.validate_bucket_name(bucket_name)
         validated_object_id = self.validate_uuid(object_id)
         path = self.target_dir / Path(bucket_path)
@@ -58,25 +58,29 @@ class ObjectStorage():
             raise KeyError('object id is not a valid uuid')
         if path.is_dir():
             if object_path.exists():
-                data = object_path.read_bytes()
-                return data
+                return object_path
             raise FileNotFoundError('file not found')
         raise NotADirectoryError('bucket dir does not exist')
 
+    def get_object(self, bucket_name:str, object_id):
+        path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
+        return path.read_bytes()
+
     def delete_object(self, bucket_name:str, object_id:str):
+        path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
+        path.unlink(missing_ok=True)
+        return 'file deleted'
+
+    def list_objects(self, bucket_name:str):
         bucket_path = self.validate_bucket_name(bucket_name)
-        validated_object_id = self.validate_uuid(object_id)
-        path = self.target_dir / Path(bucket_path)
-        if validated_object_id:
-            object_path = path / Path(object_id)
-        else:
-            raise ValueError('object id is not a valid uuid')
+        files = []
+        path = self.target_dir/Path(bucket_path)
         if path.is_dir():
-            if object_path.exists():
-                object_path.unlink(missing_ok=True)
-                return 'file deleted'
-            raise FileNotFoundError('file not found')
+            for f in path.iterdir():
+                if f.is_file():
+                    files.append(f.name)
+            return files
         raise NotADirectoryError('bucket dir does not exist')
 
 storage = ObjectStorage('bucket')
-print(storage.delete_object('profile-images', 'aa810579-de2f-4580-b028-7b913d012f64'))
+print(storage.list_objects('profile-images'))
