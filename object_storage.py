@@ -1,6 +1,8 @@
 from pathlib import Path
 import re
 import uuid
+import time
+import json
 
 class ObjectStorage():
     def __init__(self, target_dir:str):
@@ -29,14 +31,32 @@ class ObjectStorage():
         object_id = uuid.uuid4()
         return str(object_id)
 
-    def upload_object(self, bucket_name:str, data:bytes):
+    def upload_object(self, bucket_name:str, data:bytes, content_type:str):
+        size = len(data)
         bucket_path = self.validate_bucket_name(bucket_name)
+
+        metadata = self.validate_bucket_name('metadata')        
 
         path = self.target_dir / Path(bucket_path)
         if path.is_dir():
             file_id = self.generate_object_id()
             file_path = path / Path(file_id)
+            metadata_path = path / Path(metadata)
+            Path(metadata_path).mkdir(parents=True, exist_ok=True)
+            json_path = metadata_path/Path(f'{file_id}.json')
+            to_write = {
+                        "object_id": file_id,
+                        "size": size,
+                        "content_type": content_type,
+                        "uploaded_at": time.time()
+                    }
             file_path.write_bytes(data)
+            if file_path.exists():
+                try:
+                    with open(json_path, 'w', encoding='utf-8') as f:
+                        json.dump(to_write, f, indent=4)
+                except OSError:
+                    file_path.unlink(missing_ok=True)
             return file_id
         else:
             raise FileNotFoundError('path does not exist')
@@ -83,4 +103,4 @@ class ObjectStorage():
         raise NotADirectoryError('bucket dir does not exist')
 
 storage = ObjectStorage('bucket')
-print(storage.list_objects('profile-images'))
+print(storage.upload_object('profile-images', b'Hey there', 'image/png'))
