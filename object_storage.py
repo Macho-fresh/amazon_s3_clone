@@ -57,6 +57,8 @@ class ObjectStorage():
                         json.dump(to_write, f, indent=4)
                 except OSError:
                     file_path.unlink(missing_ok=True)
+                    raise FileNotFoundError('file not found')
+
             return file_id
         else:
             raise FileNotFoundError('path does not exist')
@@ -89,6 +91,8 @@ class ObjectStorage():
     def delete_object(self, bucket_name:str, object_id:str):
         path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
         path.unlink(missing_ok=True)
+        metadata_path = path.parent / Path('metadata') / Path(f'{object_id}.json')
+        metadata_path.unlink(missing_ok=True)
         return 'file deleted'
 
     def list_objects(self, bucket_name:str):
@@ -102,5 +106,14 @@ class ObjectStorage():
             return files
         raise NotADirectoryError('bucket dir does not exist')
 
+    def get_metadata(self, bucket_name:str, object_id:str):
+        path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
+        metadata_path = path.parent / Path('metadata') / Path(f'{object_id}.json')
+        if metadata_path.exists():
+            with open(metadata_path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        raise FileNotFoundError('file not found')
+        
+
 storage = ObjectStorage('bucket')
-print(storage.upload_object('profile-images', b'Hey there', 'image/png'))
+print(storage.get_metadata('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'))
