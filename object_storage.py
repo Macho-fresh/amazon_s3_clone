@@ -32,8 +32,19 @@ class ObjectStorage():
         object_id = uuid.uuid4()
         return str(object_id)
 
-    def upload_object(self, bucket_name:str, data:bytes, content_type:str):
-        size = len(data)
+    def hash_object(self, path:str):
+        hasher = hashlib.sha256()
+        with open(path, 'rb') as f:
+            while True:
+                chunk = f.read(1024*1024)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+
+            return hasher.hexdigest()
+
+    def upload_object(self, bucket_name:str, data, content_type:str):
+        size = 0
         bucket_path = self.validate_bucket_name(bucket_name)
 
         metadata = self.validate_bucket_name('metadata')        
@@ -45,22 +56,33 @@ class ObjectStorage():
             metadata_path = path / Path(metadata)
             Path(metadata_path).mkdir(parents=True, exist_ok=True)
             json_path = metadata_path/Path(f'{file_id}.json')
-            digest_hex = hashlib.sha256(data).hexdigest()
-            to_write = {
+
+            try:
+                with open(file_path, 'wb') as f:
+                    hasher = hashlib.sha256()
+                    while True:
+                        chunk = data.read(1024**2)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        hasher.update(chunk)
+                        size+=len(chunk)
+                    digest_hex = hasher.hexdigest()
+                    
+                to_write = {
                         "object_id": file_id,
                         "size": size,
                         "content_type": content_type,
                         "uploaded_at": time.time(),
                         "checksum": digest_hex
                     }
-            file_path.write_bytes(data)
-            if file_path.exists():
-                try:
-                    with open(json_path, 'w', encoding='utf-8') as f:
-                        json.dump(to_write, f, indent=4)
-                except OSError:
+                    
+                with open(json_path, 'w', encoding='utf-8') as f:
+                    json.dump(to_write, f, indent=4)
+
+            except OSError:
                     file_path.unlink(missing_ok=True)
-                    raise OSError('file not found')
+                    raise
 
             return file_id
         else:
@@ -89,7 +111,12 @@ class ObjectStorage():
 
     def get_object(self, bucket_name:str, object_id):
         path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
-        return path.read_bytes()
+        with open(path, 'rb') as f:
+            while True:
+                chunk = f.read(1024**2)
+                if not chunk:
+                    break
+                yield chunk
 
     def delete_object(self, bucket_name:str, object_id:str):
         path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
@@ -124,10 +151,12 @@ class ObjectStorage():
         if metadata_path.exists():
             with open(metadata_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-            if path.exists() and data['checksum'] == hashlib.sha256(path.read_bytes()).hexdigest():
+            if path.exists() and data['checksum'] == self.hash_object(path):
                 return True
             return False
         raise FileNotFoundError('file not found')
         
 storage = ObjectStorage('bucket')
-print(storage.get_metadata('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'))
+for chunk in storage.get_object('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'):
+    print(chunk)
+# print(storage.get_metadata('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'))
