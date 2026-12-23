@@ -3,6 +3,7 @@ import re
 import uuid
 import time
 import json
+import hashlib
 
 class ObjectStorage():
     def __init__(self, target_dir:str):
@@ -44,11 +45,13 @@ class ObjectStorage():
             metadata_path = path / Path(metadata)
             Path(metadata_path).mkdir(parents=True, exist_ok=True)
             json_path = metadata_path/Path(f'{file_id}.json')
+            digest_hex = hashlib.sha256(data).hexdigest()
             to_write = {
                         "object_id": file_id,
                         "size": size,
                         "content_type": content_type,
-                        "uploaded_at": time.time()
+                        "uploaded_at": time.time(),
+                        "checksum": digest_hex
                     }
             file_path.write_bytes(data)
             if file_path.exists():
@@ -57,7 +60,7 @@ class ObjectStorage():
                         json.dump(to_write, f, indent=4)
                 except OSError:
                     file_path.unlink(missing_ok=True)
-                    raise FileNotFoundError('file not found')
+                    raise OSError('file not found')
 
             return file_id
         else:
@@ -113,7 +116,18 @@ class ObjectStorage():
             with open(metadata_path, 'r', encoding='utf-8') as f:
                 return json.load(f)
         raise FileNotFoundError('file not found')
-        
 
+    def verify_object(self, bucket_name:str, object_id:str):
+        path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
+        metadata_path = path.parent / Path('metadata') / Path(f'{object_id}.json')
+        data = {}
+        if metadata_path.exists():
+            with open(metadata_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            if path.exists() and data['checksum'] == hashlib.sha256(path.read_bytes()).hexdigest():
+                return True
+            return False
+        raise FileNotFoundError('file not found')
+        
 storage = ObjectStorage('bucket')
 print(storage.get_metadata('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'))
