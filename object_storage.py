@@ -80,8 +80,9 @@ class ObjectStorage():
                 with open(json_path, 'w', encoding='utf-8') as f:
                     json.dump(to_write, f, indent=4)
 
-            except OSError:
+            except Exception:
                     file_path.unlink(missing_ok=True)
+                    json_path.unlink(missing_ok=True)
                     raise
 
             return file_id
@@ -125,7 +126,7 @@ class ObjectStorage():
         metadata_path.unlink(missing_ok=True)
         return 'file deleted'
 
-    def list_objects(self, bucket_name:str):
+    def list_objects(self, bucket_name:str, limit=10, offset=0):
         bucket_path = self.validate_bucket_name(bucket_name)
         files = []
         path = self.target_dir/Path(bucket_path)
@@ -133,7 +134,10 @@ class ObjectStorage():
             for f in path.iterdir():
                 if f.is_file():
                     files.append(f.name)
-            return files
+            if offset >= 0 and limit >= 1 and type(offset) is int and type(limit) is int:
+                files.sort()
+                return files[offset:offset+limit]
+            raise ValueError('limit and offset must be positive intergers')
         raise NotADirectoryError('bucket dir does not exist')
 
     def get_metadata(self, bucket_name:str, object_id:str):
@@ -155,6 +159,26 @@ class ObjectStorage():
                 return True
             return False
         raise FileNotFoundError('file not found')
+
+    def delete_bucket(self, bucket_name:str):
+        bucket_path = self.validate_bucket_name(bucket_name)
+        path = self.target_dir / Path(bucket_path)
+        if path.is_dir():
+            if self.list_objects(bucket_name, 1, 0) == []:
+                path.rmdir()
+            else:
+                raise FileExistsError('delete all objects in bucket before deletion')
+        else:
+            raise NotADirectoryError('bucket does not exist')
+
+    def object_exists(self, bucket_name:str, object_id:str):
+        try:
+            path = self.resolve_path(bucket_name=bucket_name, object_id=object_id)
+            return True
+        except (FileNotFoundError):
+            return False
+
+        
         
 storage = ObjectStorage('bucket')
 for chunk in storage.get_object('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'):
