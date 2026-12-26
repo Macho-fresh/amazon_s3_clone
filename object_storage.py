@@ -52,11 +52,12 @@ class ObjectStorage():
         path = self.target_dir / Path(bucket_path)
         if path.is_dir():
             file_id = self.generate_object_id()
-            file_path = path / Path(file_id)
+            file_path = path / Path(f'{file_id}.tmp')
             metadata_path = path / Path(metadata)
             Path(metadata_path).mkdir(parents=True, exist_ok=True)
-            json_path = metadata_path/Path(f'{file_id}.json')
-
+            json_path = metadata_path / Path(f'{file_id}.tmp')
+            new_path =  path / Path(file_id)
+            new_metadata_path = metadata_path/Path(f'{file_id}.json')
             try:
                 with open(file_path, 'wb') as f:
                     hasher = hashlib.sha256()
@@ -80,11 +81,19 @@ class ObjectStorage():
                 with open(json_path, 'w', encoding='utf-8') as f:
                     json.dump(to_write, f, indent=4)
 
+                
+                file_path.rename(new_path)
+                json_path.rename(new_metadata_path)
             except Exception:
-                    file_path.unlink(missing_ok=True)
-                    json_path.unlink(missing_ok=True)
+                    if file_path.exists():
+                        file_path.unlink(missing_ok=True)
+                    if new_path.exists():
+                        new_path.unlink(missing_ok=True)
+                    if json_path.exists():
+                        json_path.unlink(missing_ok=True)
+                    if new_metadata_path.exists():
+                        new_metadata_path.unlink(missing_ok=True)
                     raise
-
             return file_id
         else:
             raise FileNotFoundError('path does not exist')
