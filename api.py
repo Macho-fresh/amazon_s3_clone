@@ -49,9 +49,10 @@ async def delete_bucket(request):
 
 async def upload_object(request):
     try:
-        bucket_name = await request.json('bucket_name')
-        data = await request.json('data')
-        content_type = await request.json('content_type')
+        data = await request.json()
+        bucket_name = data.get('bucket_name')
+        data = data.get('data')
+        content_type = data.get('content_type')
 
         object_id = storage.upload_object(bucket_name, data, content_type)
         payload = {
