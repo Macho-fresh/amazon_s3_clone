@@ -68,8 +68,9 @@ async def upload_object(request):
 async def get_objects(request):
     try:
         object = ""
-        bucket_name = await request.json('bucket_name')
-        object_id = await request.json('object_id')
+        data = await request.json()
+        bucket_name = data.get('bucket_name')
+        object_id = data.get('object_id')
 
         for chunk in storage.get_object(bucket_name, object_id):
             object+=chunk
@@ -101,16 +102,18 @@ async def delete_object(request):
 async def list_objects(request):
     try:
         bucket_name = request.match_info['bucket_name']
-        offset = request.match_info['offset']
-        limit = request.match_info['limit']
+        offset = int(request.query.get('offset', 0))
+        limit = int(request.query.get('limit', 0))
 
-        objects = storage.list_objects(bucket_name, offset, limit)
+        
+
+        objects = storage.list_objects(bucket_name, limit, offset)
 
         payload = {
             "message": "objects listed successfully",
             "objects": objects
         }
-        return web.json_response(payload, status=201)
+        return web.json_response(payload, status=200)
     except Exception as e:
         return web.json_response({"error": str(e)}, status=400)
 
@@ -155,7 +158,7 @@ async def object_exists(request):
         bucket_name = request.match_info['bucket_name']
         object_id = request.match_info['object_id']
 
-        exists = storage.verify_object(bucket_name, object_id)
+        exists = storage.object_exists(bucket_name, object_id)
 
         if exists:
             payload = {
@@ -177,7 +180,7 @@ app.add_routes([web.get('/', server),
                 web.post('/upload-objects', upload_object),
                 web.get('/get-objects', get_objects),
                 web.delete('/delete-object/{bucket_name}/{object_id}', delete_object),
-                web.get('/list-objects/{bucket_name}/{offset}/{limit}', list_objects),
+                web.get('/list-objects/{bucket_name}', list_objects),
                 web.get('/get-metadata/{bucket_name}/{object_id}', get_metadata),
                 web.get('/verify-object/{bucket_name}/{object_id}', verify_object),
                 web.get('/object-exists/{bucket_name}/{object_id}', object_exists)])
