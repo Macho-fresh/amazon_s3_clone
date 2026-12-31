@@ -4,6 +4,7 @@ import uuid
 import time
 import json
 import hashlib
+import io
 
 class ObjectStorage():
     def __init__(self, target_dir:str):
@@ -81,7 +82,6 @@ class ObjectStorage():
                 with open(json_path, 'w', encoding='utf-8') as f:
                     json.dump(to_write, f, indent=4)
 
-                
                 file_path.rename(new_path)
                 json_path.rename(new_metadata_path)
             except Exception:
@@ -187,9 +187,15 @@ class ObjectStorage():
         except (FileNotFoundError):
             return False
 
-        
-        
-storage = ObjectStorage('bucket')
-for chunk in storage.get_object('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'):
-    print(chunk)
-# print(storage.get_metadata('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'))
+    def list_buckets(self):
+        folders = []
+        for f in self.target_dir.iterdir():
+            if f.is_dir():
+                folders.append(f.name)
+
+        return folders
+
+# storage = ObjectStorage('bucket')
+# # for chunk in storage.get_object('profile-images', '1a923bef-ee96-48e2-8223-5248c6b0c7fb'):
+# #     print(chunk)
+# print(storage.upload_object('profile-images', io.BytesIO(b''), 'image/png'))
