@@ -1,6 +1,8 @@
 # import object_storage
 # import io
 
+# ----------------object storage tests-------------------------
+
 # def test():
 #     storage = object_storage.ObjectStorage('test-dir')
 #     storage.create_bucket('images')
@@ -25,6 +27,8 @@ import aiohttp
 from pathlib import Path
 
 URL = "http://localhost:8080"
+
+# ----------------api tests-------------------------
 
 async def upload(session, file_path, bucket):
     data = Path(file_path).read_bytes()
